@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>确认全局变量 - AUTO工作流</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f8f9fa;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      background: white;
+      border-bottom: 1px solid #e8e8e8;
+      padding: 20px 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .header-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-title h1 {
+      font-size: 24px;
+      color: #333;
+      font-weight: 600;
+    }
+
+    .workflow-info {
+      background: #e6f7ff;
+      border: 1px solid #91d5ff;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      color: #1890ff;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 32px 0;
+    }
+
+    .confirmation-card {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 24px;
+      border-bottom: 1px solid #e8e8e8;
+      background: #fafafa;
+    }
+
+    .card-header h2 {
+      font-size: 18px;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .card-header p {
+      color: #666;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .variables-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .variables-table th {
+      background: #fafafa;
+      padding: 16px 24px;
+      text-align: left;
+      font-weight: 600;
+      color: #333;
+      border-bottom: 2px solid #e8e8e8;
+    }
+
+    .variables-table td {
+      padding: 16px 24px;
+      border-bottom: 1px solid #f0f0f0;
+      vertical-align: top;
+    }
+
+    .var-name {
+      font-weight: 500;
+      color: #333;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+    }
+
+    .var-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: 'Courier New', monospace;
+      transition: all 0.2s;
+      min-height: 40px;
+      resize: vertical;
+    }
+
+    .var-input:focus {
+      outline: none;
+      border-color: #40a9ff;
+      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+    }
+
+    .var-input:hover {
+      border-color: #40a9ff;
+    }
+
+    .actions {
+      padding: 24px;
+      background: #fafafa;
+      border-top: 1px solid #e8e8e8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .actions-left {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .actions-right {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      min-width: 100px;
+    }
+
+    .btn-cancel {
+      background: white;
+      color: #666;
+      border: 1px solid #d9d9d9;
+    }
+
+    .btn-cancel:hover {
+      background: #f5f5f5;
+      border-color: #40a9ff;
+      color: #40a9ff;
+    }
+
+    .btn-confirm {
+      background: #1890ff;
+      color: white;
+    }
+
+    .btn-confirm:hover {
+      background: #40a9ff;
+    }
+
+    .btn:disabled {
+      background: #f5f5f5;
+      color: #bfbfbf;
+      cursor: not-allowed;
+      border-color: #f0f0f0;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 60px 24px;
+      color: #666;
+    }
+
+    .loading-spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #1890ff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .error {
+      text-align: center;
+      padding: 60px 24px;
+      color: #ff4d4f;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 24px;
+      color: #666;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="container">
+      <div class="header-content">
+        <div class="header-title">
+          <span style="font-size: 24px;">⚙️</span>
+          <h1>确认全局变量</h1>
+        </div>
+        <div class="workflow-info" id="workflowInfo">
+          <span class="loading-spinner"></span>
+          加载中...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="container">
+      <div class="confirmation-card">
+        <div id="loadingState" class="loading">
+          <span class="loading-spinner"></span>
+          正在加载工作流数据...
+        </div>
+
+        <div id="errorState" class="error" style="display: none;">
+          <div style="font-size: 48px; margin-bottom: 16px;">❌</div>
+          <h3>加载失败</h3>
+          <p id="errorMessage">无法加载工作流数据，请重试。</p>
+        </div>
+
+        <div id="confirmationContent" style="display: none;">
+          <div class="card-header">
+            <h2>请确认以下全局变量的值</h2>
+            <p>当前工作流使用了 <strong id="varCount">0</strong> 个全局变量。您可以在执行前修改这些变量的值，修改后的值将保存到全局变量中。</p>
+          </div>
+
+          <table class="variables-table" id="variablesTable">
+            <thead>
+              <tr>
+                <th style="width: 25%;">变量名</th>
+                <th>变量值</th>
+              </tr>
+            </thead>
+            <tbody id="variablesTableBody">
+            </tbody>
+          </table>
+
+          <div class="actions">
+            <div class="actions-left">
+              <span>💡 提示：修改后的变量值将自动保存</span>
+            </div>
+            <div class="actions-right">
+              <button class="btn btn-cancel" id="cancelBtn">取消执行</button>
+              <button class="btn btn-confirm" id="confirmBtn">确认并执行</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="emptyState" class="empty-state" style="display: none;">
+          <div class="empty-state-icon">✅</div>
+          <h3>无需确认变量</h3>
+          <p>当前工作流未使用任何全局变量，可以直接执行。</p>
+          <div style="margin-top: 20px;">
+            <button class="btn btn-confirm" id="directExecuteBtn">直接执行</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="confirmation.js"></script>
+</body>
+</html>

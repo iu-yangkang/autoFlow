@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AUTO工作流配置</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #f8f9fa;
+    }
+
+    body.right-panel-expanded {
+      grid-template-columns: 280px 1fr 400px;
+    }
+
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 280px;
+      height: 100vh;
+      background: #ffffff;
+      border-right: 1px solid #e8e8e8;
+      padding: 24px;
+      overflow-y: auto;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.04);
+      z-index: 100;
+    }
+
+    .main-content {
+      position: fixed;
+      left: 280px;
+      top: 0;
+      right: 50px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .canvas-area {
+      flex: 1;
+      background: #ffffff;
+      background-image:
+        linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.05) 1px, transparent 1px);
+      background-size: 20px 20px;
+      position: relative;
+      overflow: auto;
+    }
+
+    /* 缩放提示 */
+    .zoom-hint {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .zoom-hint.show {
+      opacity: 1;
+    }
+    
+    .right-panel {
+      position: fixed;
+      right: 0;
+      top: 0;
+      height: 100vh;
+      background-color: #f9f9f9;
+      border-left: 1px solid #ddd;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      z-index: 100;
+    }
+
+    /* 折叠状态的右侧面板 */
+    .right-panel.collapsed {
+      width: 50px;
+    }
+
+    /* 展开状态的右侧面板 */
+    .right-panel.expanded {
+      width: 400px;
+    }
+
+    /* 折叠按钮 */
+    .panel-toggle-btn {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 60px;
+      background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+      border: 1px solid #e8e8e8;
+      border-right: none;
+      border-radius: 8px 0 0 8px;
+      color: #666;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 10;
+      box-shadow: -2px 0 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .panel-toggle-btn:hover {
+      background: linear-gradient(135deg, #f0f8ff 0%, #e6f7ff 100%);
+      color: #1890ff;
+      box-shadow: -2px 0 12px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 折叠状态悬停：向左移动 */
+    .right-panel.collapsed .panel-toggle-btn:hover {
+      transform: translateY(-50%) translateX(-2px);
+    }
+
+    /* 展开状态悬停：向右移动 */
+    .right-panel.expanded .panel-toggle-btn:hover {
+      transform: translateY(-50%) translateX(2px);
+      box-shadow: 2px 0 12px rgba(0, 0, 0, 0.12);
+    }
+
+    .panel-toggle-btn:active {
+      transform: translateY(-50%) translateX(0px);
+      box-shadow: -1px 0 4px rgba(0, 0, 0, 0.1);
+    }
+
+    /* 折叠状态下的按钮 */
+    .right-panel.collapsed .panel-toggle-btn {
+      left: 18px;
+      border-radius: 8px 0 0 8px;
+      box-shadow: -2px 0 8px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    /* 展开状态下的按钮 */
+    .right-panel.expanded .panel-toggle-btn {
+      left: 0px;
+      border-radius: 0 8px 8px 0;
+      border-left: none;
+      border-right: 1px solid #e8e8e8;
+      box-shadow: 2px 0 8px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    /* 按钮图标 */
+    .panel-toggle-btn span {
+      font-size: 16px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-block;
+    }
+
+    /* 折叠状态：显示向左的箭头 */
+    .right-panel.collapsed .panel-toggle-btn span::before {
+      content: '◀';
+      color: #999;
+    }
+
+    /* 展开状态：显示向右的箭头 */
+    .right-panel.expanded .panel-toggle-btn span::before {
+      content: '▶';
+      color: #666;
+    }
+
+    .panel-toggle-btn:hover span::before {
+      color: #1890ff;
+    }
+
+    /* 添加一个小的JSON标识 */
+    .panel-toggle-btn::after {
+      content: 'JSON';
+      position: absolute;
+      bottom: 8px;
+      font-size: 8px;
+      color: #ccc;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      transition: color 0.3s ease;
+    }
+
+    .panel-toggle-btn:hover::after {
+      color: #1890ff;
+    }
+
+    /* 面板内容 */
+    .panel-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease 0.1s;
+      margin-left: 50px;
+      height: 100%;
+    }
+
+    .right-panel.expanded .panel-content {
+      opacity: 1;
+      visibility: visible;
+      margin-left: 0;
+      transition: all 0.3s ease 0.2s;
+    }
+
+    /* 折叠状态下隐藏内容 */
+    .right-panel.collapsed .panel-content {
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+    }
+
+    /* JSON内容区域优化 */
+    .right-panel .json-content {
+      flex: 1;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: 'Courier New', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 16px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      border-radius: 0 0 0 8px;
+    }
+
+    /* 面板标题优化 */
+    .right-panel .panel-header {
+      background: #f8f9fa;
+      border-bottom: 1px solid #e8e8e8;
+      padding: 12px 16px;
+      margin: 0;
+    }
+
+    .right-panel .panel-header h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    /* 弹出式日志窗口样式 */
+    .log-modal {
+      position: fixed;
+      top: 80px;
+      right: 20px;
+      width: 600px;
+      height: 500px;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+      resize: both;
+      overflow: hidden;
+      min-width: 400px;
+      min-height: 300px;
+      max-width: 90vw;
+      max-height: 85vh;
+    }
+
+    .log-modal.show {
+      display: flex;
+    }
+
+    .log-modal.minimized {
+      height: 50px;
+      resize: none;
+    }
+
+    .log-modal.minimized .log-modal-content {
+      display: none;
+    }
+
+    .log-modal.minimized .log-modal-header {
+      border-bottom: none;
+      border-radius: 8px;
+    }
+
+    .log-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e8e8e8;
+      border-top-left-radius: 8px;
+      border-top-right-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+      cursor: move;
+      user-select: none;
+    }
+
+    .log-modal-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .log-modal-controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .log-modal-btn {
+      background: none;
+      border: none;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #666;
+      transition: all 0.2s;
+    }
+
+    .log-modal-btn:hover {
+      background: #e6f7ff;
+      color: #1890ff;
+    }
+
+    .log-modal-btn.minimize {
+      color: #faad14;
+    }
+
+    .log-modal-btn.close {
+      color: #ff4d4f;
+    }
+
+    .log-modal-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e8e8e8;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .panel-toggle {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #666;
+    }
+
+    .panel-toggle:hover {
+      background: #f0f0f0;
+      color: #333;
+    }
+    
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: #1a1a1a;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #1890ff;
+    }
+    
+    .operation-item {
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      background: #ffffff;
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      cursor: grab;
+      user-select: none;
+      transition: all 0.2s ease;
+      font-size: 14px;
+      font-weight: 500;
+      color: #333333;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .operation-item:hover {
+      background: #f0f8ff;
+      border-color: #1890ff;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(24,144,255,0.15);
+    }
+
+    .operation-item:active {
+      cursor: grabbing;
+      transform: translateY(0);
+    }
+
+    /* 每个操作类型独特的小清新渐变色 */
+
+    /* 1. 打开网页 - 天空蓝渐变 */
+    .operation-item[data-type="openPage"] {
+      background: linear-gradient(135deg, #87ceeb 0%, #4fc3f7 100%);
+      border-color: #29b6f6;
+      color: #0d47a1;
+    }
+    .operation-item[data-type="openPage"]:hover {
+      background: linear-gradient(135deg, #4fc3f7 0%, #29b6f6 100%);
+      border-color: #0288d1;
+    }
+
+    /* 2. 点击元素 - 薄荷绿渐变 */
+    .operation-item[data-type="click"] {
+      background: linear-gradient(135deg, #81c784 0%, #66bb6a 100%);
+      border-color: #4caf50;
+      color: #1b5e20;
+    }
+    .operation-item[data-type="click"]:hover {
+      background: linear-gradient(135deg, #66bb6a 0%, #4caf50 100%);
+      border-color: #388e3c;
+    }
+
+    /* 3. 输入文本 - 珊瑚橙渐变 */
+    .operation-item[data-type="input"] {
+      background: linear-gradient(135deg, #ffb74d 0%, #ffa726 100%);
+      border-color: #ff9800;
+      color: #e65100;
+    }
+    .operation-item[data-type="input"]:hover {
+      background: linear-gradient(135deg, #ffa726 0%, #ff9800 100%);
+      border-color: #f57c00;
+    }
+
+    /* 4. 选择下拉 - 薰衣草紫渐变 */
+    .operation-item[data-type="select"] {
+      background: linear-gradient(135deg, #ba68c8 0%, #ab47bc 100%);
+      border-color: #9c27b0;
+      color: #4a148c;
+    }
+    .operation-item[data-type="select"]:hover {
+      background: linear-gradient(135deg, #ab47bc 0%, #9c27b0 100%);
+      border-color: #7b1fa2;
+    }
+
+    /* 5. 提取数据 - 青绿渐变 */
+    .operation-item[data-type="extract"] {
+      background: linear-gradient(135deg, #4db6ac 0%, #26a69a 100%);
+      border-color: #009688;
+      color: #004d40;
+    }
+    .operation-item[data-type="extract"]:hover {
+      background: linear-gradient(135deg, #26a69a 0%, #009688 100%);
+      border-color: #00796b;
+    }
+
+    /* 6. 域内API - 玫瑰红渐变 */
+    .operation-item[data-type="api"] {
+      background: linear-gradient(135deg, #f06292 0%, #ec407a 100%);
+      border-color: #e91e63;
+      color: #880e4f;
+    }
+    .operation-item[data-type="api"]:hover {
+      background: linear-gradient(135deg, #ec407a 0%, #e91e63 100%);
+      border-color: #c2185b;
+    }
+
+    /* 7. 域外API - 蜜桃粉渐变 */
+    .operation-item[data-type="externalApi"] {
+      background: linear-gradient(135deg, #ffab91 0%, #ff8a65 100%);
+      border-color: #ff7043;
+      color: #bf360c;
+    }
+    .operation-item[data-type="externalApi"]:hover {
+      background: linear-gradient(135deg, #ff8a65 0%, #ff7043 100%);
+      border-color: #ff5722;
+    }
+
+    /* 8. 条件判断 - 靛蓝渐变 */
+    .operation-item[data-type="condition"] {
+      background: linear-gradient(135deg, #7986cb 0%, #5c6bc0 100%);
+      border-color: #3f51b5;
+      color: #1a237e;
+    }
+    .operation-item[data-type="condition"]:hover {
+      background: linear-gradient(135deg, #5c6bc0 0%, #3f51b5 100%);
+      border-color: #303f9f;
+    }
+
+    /* 9. 等待时间 - 银灰渐变 */
+    .operation-item[data-type="wait"] {
+      background: linear-gradient(135deg, #a5a5a5 0%, #9e9e9e 100%);
+      border-color: #757575;
+      color: #212121;
+    }
+    .operation-item[data-type="wait"]:hover {
+      background: linear-gradient(135deg, #9e9e9e 0%, #757575 100%);
+      border-color: #616161;
+    }
+
+    /* 10. 钉钉通知 - 水蓝渐变 */
+    .operation-item[data-type="dingding"] {
+      background: linear-gradient(135deg, #4dd0e1 0%, #26c6da 100%);
+      border-color: #00bcd4;
+      color: #006064;
+    }
+    .operation-item[data-type="dingding"]:hover {
+      background: linear-gradient(135deg, #26c6da 0%, #00bcd4 100%);
+      border-color: #0097a7;
+    }
+
+    /* 11. 执行脚本 - 咖啡棕渐变 */
+    .operation-item[data-type="script"] {
+      background: linear-gradient(135deg, #a1887f 0%, #8d6e63 100%);
+      border-color: #795548;
+      color: #3e2723;
+    }
+    .operation-item[data-type="script"]:hover {
+      background: linear-gradient(135deg, #8d6e63 0%, #795548 100%);
+      border-color: #5d4037;
+    }
+
+    /* 12. 关闭页面 - 翠绿渐变 */
+    .operation-item[data-type="closePage"] {
+      background: linear-gradient(135deg, #4caf50 0%, #43a047 100%);
+      border-color: #388e3c;
+      color: #1b5e20;
+    }
+    .operation-item[data-type="closePage"]:hover {
+      background: linear-gradient(135deg, #43a047 0%, #388e3c 100%);
+      border-color: #2e7d32;
+    }
+
+    /* 13. 返回网页 - 兰花紫渐变 */
+    .operation-item[data-type="returnToPage"] {
+      background: linear-gradient(135deg, #ce93d8 0%, #ba68c8 100%);
+      border-color: #ab47bc;
+      color: #4a148c;
+    }
+    .operation-item[data-type="returnToPage"]:hover {
+      background: linear-gradient(135deg, #ba68c8 0%, #ab47bc 100%);
+      border-color: #9c27b0;
+    }
+
+    /* 14. 流程终止 - 珊瑚红渐变 */
+    .operation-item[data-type="terminateWorkflow"] {
+      background: linear-gradient(135deg, #ef5350 0%, #e53935 100%);
+      border-color: #d32f2f;
+      color: #b71c1c;
+    }
+    .operation-item[data-type="terminateWorkflow"]:hover {
+      background: linear-gradient(135deg, #e53935 0%, #d32f2f 100%);
+      border-color: #c62828;
+    }
+
+    /* 15. 日志打印 - 柠檬黄渐变 */
+    .operation-item[data-type="log"] {
+      background: linear-gradient(135deg, #fff176 0%, #ffee58 100%);
+      border-color: #fdd835;
+      color: #f57f17;
+    }
+    .operation-item[data-type="log"]:hover {
+      background: linear-gradient(135deg, #ffee58 0%, #fdd835 100%);
+      border-color: #fbc02d;
+    }
+
+
+
+    /* 帮助图标样式 */
+    .help-icon {
+      width: 18px;
+      height: 18px;
+      background: #f0f0f0;
+      border: 1px solid #d9d9d9;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      margin-left: 8px;
+    }
+
+    .help-icon:hover {
+      background: #1890ff;
+      border-color: #1890ff;
+      color: white;
+      transform: scale(1.1);
+    }
+
+    /* 帮助提示框 */
+    .help-tooltip {
+      position: absolute;
+      background: #333;
+      color: white;
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.4;
+      max-width: 300px;
+      z-index: 1000;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+
+    .help-tooltip.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .help-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: 20px;
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 6px solid #333;
+    }
+    
+
+
+    .saved-workflows {
+      margin-top: 30px;
+    }
+
+    .workflow-item {
+      padding: 8px;
+      margin-bottom: 8px;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .workflow-item:hover {
+      background-color: #e8f4fd;
+      border-color: #1890ff;
+    }
+
+    .workflow-name {
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    .workflow-date {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .workflow-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 5px;
+    }
+
+    .workflow-actions button {
+      padding: 2px 8px;
+      border: none;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .load-btn {
+      background-color: #52c41a;
+      color: white;
+    }
+
+    .delete-btn {
+      background-color: #ff4d4f;
+      color: white;
+    }
+
+    .export-btn {
+      background-color: #1890ff;
+      color: white;
+    }
+
+    /* 模态框样式 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 8px;
+      padding: 24px;
+      width: 90%;
+      max-width: 600px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal-large {
+      max-width: 1200px;
+      width: 95%;
+      max-height: 90vh;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      color: #999;
+      padding: 0;
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    .modal-close:hover {
+      background-color: #f5f5f5;
+      color: #333;
+    }
+
+    .modal-body {
+      margin-bottom: 20px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid #eee;
+    }
+
+    /* 元素选择器样式 */
+    .selector-input-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .selector-input-group input {
+      flex: 1;
+    }
+
+    .element-picker-btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+    }
+
+    .element-picker-btn:hover {
+      background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+      box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .element-picker-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+    }
+
+    .element-picker-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .element-picker-btn.picking {
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 2px 4px rgba(255, 107, 107, 0.3); }
+      50% { box-shadow: 0 4px 12px rgba(255, 107, 107, 0.6); }
+      100% { box-shadow: 0 2px 4px rgba(255, 107, 107, 0.3); }
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .btn-primary {
+      background-color: #1890ff;
+      color: white;
+      border-color: #1890ff;
+    }
+
+    .btn-primary:hover {
+      background-color: #40a9ff;
+    }
+
+    .btn-secondary {
+      background-color: white;
+      color: #333;
+    }
+
+    .btn-secondary:hover {
+      background-color: #f5f5f5;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .form-row input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+
+    .form-row button {
+      padding: 8px 12px;
+      background-color: #52c41a;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .var-list {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      padding: 8px;
+    }
+
+    .var-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      background-color: #f9f9f9;
+      border-radius: 4px;
+    }
+
+    .var-info {
+      flex: 1;
+    }
+
+    .var-name {
+      font-weight: bold;
+      color: #333;
+    }
+
+    .var-value {
+      color: #666;
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    
+
+
+    .json-content {
+      background-color: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      height: calc(100vh - 40px - 80px); /* 固定高度：总高度 - 底部面板(折叠) - 标题栏等 */
+      line-height: 1.4;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      overflow-y: auto;
+      margin: 16px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .logs-content {
+      background: #000000;
+      border: none;
+      border-bottom-left-radius: 8px;
+      border-bottom-right-radius: 8px;
+      padding: 16px;
+      font-family: 'Courier New', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      flex: 1;
+      color: #00ff00;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    .logs-content::-webkit-scrollbar {
+      width: 12px;
+    }
+
+    .logs-content::-webkit-scrollbar-track {
+      background: #1a1a1a;
+    }
+
+    .logs-content::-webkit-scrollbar-thumb {
+      background: #444444;
+      border-radius: 2px;
+    }
+
+    .logs-content::-webkit-scrollbar-thumb:hover {
+      background: #666666;
+    }
+
+    .log-placeholder {
+      color: #666666;
+      text-align: center;
+      margin-top: 50px;
+      font-style: italic;
+    }
+
+    .log-entry {
+      margin: 0;
+      padding: 2px 0;
+      font-family: inherit;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .log-entry.info {
+      color: #00ff00;
+    }
+
+    .log-entry.success {
+      color: #00ff00;
+    }
+
+    .log-entry.error {
+      color: #ff0000;
+    }
+
+    .log-entry.warn {
+      color: #ffff00;
+    }
+
+
+    
+    .clean-toolbar {
+      height: 56px;
+      background: #ffffff;
+      border-bottom: 1px solid #e8e8e8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      flex-shrink: 0;
+    }
+
+    .toolbar-left,
+    .toolbar-center,
+    .toolbar-right {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    /* 下拉菜单样式 */
+    .dropdown {
+      position: relative;
+      display: inline-block;
+    }
+
+    .dropdown-toggle {
+      background: white;
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+      padding: 8px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: #333;
+      transition: all 0.2s;
+    }
+
+    .dropdown-toggle:hover {
+      background: #f5f5f5;
+      border-color: #40a9ff;
+    }
+
+    .dropdown-toggle::after {
+      content: '▼';
+      font-size: 10px;
+      color: #666;
+      transition: transform 0.2s;
+    }
+
+    .dropdown.open .dropdown-toggle::after {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background: white;
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      min-width: 180px;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px);
+      transition: all 0.2s;
+    }
+
+    .dropdown.open .dropdown-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .dropdown-item {
+      display: block;
+      width: 100%;
+      padding: 10px 16px;
+      border: none;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+      font-size: 14px;
+      color: #333;
+      transition: background-color 0.2s;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .dropdown-item:last-child {
+      border-bottom: none;
+    }
+
+    .dropdown-item:hover {
+      background-color: #f5f5f5;
+    }
+
+    .dropdown-item:first-child {
+      border-top-left-radius: 6px;
+      border-top-right-radius: 6px;
+    }
+
+    .dropdown-item:last-child {
+      border-bottom-left-radius: 6px;
+      border-bottom-right-radius: 6px;
+    }
+
+    /* 缩放控制器样式 */
+    .zoom-controls {
+      display: flex;
+      align-items: center;
+      background: white;
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+      padding: 2px;
+      margin-right: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .zoom-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: bold;
+      color: #666;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .zoom-btn:hover {
+      background: #f0f0f0;
+      color: #1890ff;
+    }
+
+    .zoom-btn:active {
+      background: #e6f7ff;
+    }
+
+    .zoom-btn:disabled {
+      color: #ccc;
+      cursor: not-allowed;
+    }
+
+    .zoom-btn:disabled:hover {
+      background: none;
+      color: #ccc;
+    }
+
+    .zoom-display {
+      min-width: 40px;
+      text-align: center;
+      font-size: 12px;
+      color: #333;
+      font-weight: 500;
+      padding: 0 4px;
+      user-select: none;
+    }
+
+    .zoom-reset-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #666;
+      border-radius: 4px;
+      transition: all 0.2s;
+      margin-left: 2px;
+      border-left: 1px solid #e8e8e8;
+      padding-left: 4px;
+    }
+
+    .zoom-reset-btn:hover {
+      background: #f0f0f0;
+      color: #52c41a;
+    }
+
+    .zoom-reset-btn:active {
+      background: #f6ffed;
+    }
+
+    /* 全局变量数量显示 */
+    .vars-count {
+      font-size: 11px;
+      color: #1890ff;
+      font-weight: 500;
+      margin-left: 4px;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid #d9d9d9;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #333333;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      outline: none;
+    }
+
+    .btn:hover {
+      border-color: #40a9ff;
+      color: #40a9ff;
+    }
+
+    .btn-primary {
+      background: #1890ff;
+      border-color: #1890ff;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #40a9ff;
+      border-color: #40a9ff;
+    }
+
+    .btn-success {
+      background: #52c41a;
+      border-color: #52c41a;
+      color: #ffffff;
+    }
+
+    .btn-success:hover {
+      background: #73d13d;
+      border-color: #73d13d;
+    }
+
+    .btn-danger {
+      background: #ff4d4f;
+      border-color: #ff4d4f;
+      color: #ffffff;
+    }
+
+    .btn-danger:hover {
+      background: #ff7875;
+      border-color: #ff7875;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border-color: #d9d9d9;
+      color: #666666;
+    }
+
+    .btn-outline:hover {
+      border-color: #1890ff;
+      color: #1890ff;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      background: #f5f5f5;
+      border-color: #d9d9d9;
+      color: #999999;
+    }
+
+    .btn:disabled:hover {
+      background: #f5f5f5;
+      border-color: #d9d9d9;
+      color: #999999;
+    }
+
+    /* 拖拽相关样式 */
+    .step-node[draggable="true"]:hover {
+      cursor: grab;
+    }
+
+    .step-node[draggable="true"]:active {
+      cursor: grabbing;
+    }
+
+    .step-node.dragging {
+      opacity: 0.5;
+      transform: rotate(2deg);
+    }
+
+    #dragIndicator {
+      box-shadow: 0 0 10px rgba(24, 144, 255, 0.5);
+    }
+
+    /* 拖拽手柄样式 */
+    .drag-handle {
+      color: #999;
+      cursor: grab;
+      font-size: 16px;
+      user-select: none;
+      transition: color 0.2s ease;
+    }
+
+    .drag-handle:hover {
+      color: #1890ff;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    /* 全局变量管理表格样式 */
+    .global-vars-manager {
+      padding: 20px;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    .vars-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #e9ecef;
+    }
+
+    .vars-form input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #d9d9d9;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .vars-form input:focus {
+      outline: none;
+      border-color: #1890ff;
+      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+    }
+
+    .vars-form button {
+      padding: 8px 16px;
+      background: #1890ff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .vars-form button:hover {
+      background: #40a9ff;
+    }
+
+    /* 变量列表复选框样式 */
+    .variable-list {
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid #e8e8e8;
+      border-radius: 4px;
+      padding: 8px;
+      background: #fafafa;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      padding: 4px 8px;
+      margin: 2px 0;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background-color 0.2s ease;
+    }
+
+    .checkbox-label:hover {
+      background-color: #e6f7ff;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      margin-right: 8px;
+      cursor: pointer;
+    }
+
+    .form-hint {
+      color: #666;
+      font-size: 12px;
+      margin-top: 4px;
+      display: block;
+    }
+
+    .vars-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .vars-table th,
+    .vars-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .vars-table th {
+      background: #fafafa;
+      font-weight: 600;
+      color: #262626;
+      font-size: 14px;
+    }
+
+    .vars-table td {
+      font-size: 14px;
+      color: #595959;
+    }
+
+    .vars-table tr:hover {
+      background: #f5f5f5;
+    }
+
+    .vars-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .var-name-cell {
+      font-weight: 500;
+      color: #1890ff;
+      max-width: 200px;
+      word-break: break-word;
+    }
+
+    .var-value-cell {
+      max-width: 300px;
+      word-break: break-word;
+      font-family: 'Courier New', monospace;
+      background: #f6f8fa;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin: 4px 0;
+    }
+
+    .var-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .var-edit-btn,
+    .var-delete-btn {
+      padding: 4px 8px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s ease;
+    }
+
+    .var-edit-btn {
+      background: #52c41a;
+      color: white;
+    }
+
+    .var-edit-btn:hover {
+      background: #73d13d;
+    }
+
+    .var-delete-btn {
+      background: #ff4d4f;
+      color: white;
+    }
+
+    .var-delete-btn:hover {
+      background: #ff7875;
+    }
+
+    .empty-vars {
+      text-align: center;
+      padding: 40px 20px;
+      color: #8c8c8c;
+      font-size: 14px;
+    }
+
+    .empty-vars-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    /* 编辑模式样式 */
+    .var-edit-input {
+      width: 100%;
+      padding: 4px 8px;
+      border: 1px solid #1890ff;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: 'Courier New', monospace;
+    }
+
+    .var-edit-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+    }
+
+    .var-edit-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .var-save-btn,
+    .var-cancel-btn {
+      padding: 2px 6px;
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .var-save-btn {
+      background: #52c41a;
+      color: white;
+    }
+
+    .var-cancel-btn {
+      background: #d9d9d9;
+      color: #595959;
+    }
+
+    /* 通用消息模态框动画 */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="section-title">操作类型</div>
+    <div class="operations-list">
+      <div class="operation-item" data-type="openPage">
+        <span>打开网页</span>
+        <span class="help-icon" data-help="openPage">?</span>
+      </div>
+      <div class="operation-item" data-type="wait">
+        <span>等待时间</span>
+        <span class="help-icon" data-help="wait">?</span>
+      </div>
+      <div class="operation-item" data-type="click">
+        <span>点击元素</span>
+        <span class="help-icon" data-help="click">?</span>
+      </div>
+      <div class="operation-item" data-type="input">
+        <span>输入文本</span>
+        <span class="help-icon" data-help="input">?</span>
+      </div>
+      <div class="operation-item" data-type="extract">
+        <span>提取数据</span>
+        <span class="help-icon" data-help="extract">?</span>
+      </div>
+      <div class="operation-item" data-type="script">
+        <span>执行JS脚本</span>
+        <span class="help-icon" data-help="script">?</span>
+      </div>
+      <div class="operation-item" data-type="api">
+        <span>域内API调用</span>
+        <span class="help-icon" data-help="api">?</span>
+      </div>
+      <div class="operation-item" data-type="externalApi">
+        <span>域外API调用</span>
+        <span class="help-icon" data-help="externalApi">?</span>
+      </div>
+      <div class="operation-item" data-type="condition">
+        <span>条件判断</span>
+        <span class="help-icon" data-help="condition">?</span>
+      </div>
+      <div class="operation-item" data-type="dingding">
+        <span>钉钉通知</span>
+        <span class="help-icon" data-help="dingding">?</span>
+      </div>
+      <div class="operation-item" data-type="closePage">
+        <span>关闭页面</span>
+        <span class="help-icon" data-help="closePage">?</span>
+      </div>
+      <div class="operation-item" data-type="returnToPage">
+        <span>返回网页</span>
+        <span class="help-icon" data-help="returnToPage">?</span>
+      </div>
+      <div class="operation-item" data-type="terminateWorkflow">
+        <span>流程终止</span>
+        <span class="help-icon" data-help="terminateWorkflow">?</span>
+      </div>
+      <!-- <div class="operation-item" data-type="enter">回车</div> -->
+      <div class="operation-item" data-type="log">
+        <span>日志打印</span>
+        <span class="help-icon" data-help="log">?</span>
+      </div>
+      <!-- <div class="operation-item" data-type="condition">条件判断</div> -->
+
+
+    </div>
+
+
+    
+
+  </div>
+
+  <div class="main-content">
+    <div class="clean-toolbar">
+      <div class="toolbar-left">
+        <button id="saveBtn" class="btn btn-primary">保存工作流</button>
+
+        <!-- 更多功能下拉菜单 -->
+        <div class="dropdown" id="moreActionsDropdown">
+          <button class="dropdown-toggle" id="moreActionsBtn">
+            更多功能
+          </button>
+          <div class="dropdown-menu">
+            <button class="dropdown-item" id="exportBtn">导出工作流（本地）</button>
+            <button class="dropdown-item" id="loadBtn">加载工作流（本地）</button>
+            <button class="dropdown-item" id="workflowsBtn">工作流管理（缓存）</button>
+            <button class="dropdown-item" id="globalVarsBtn">全局变量管理 （缓存）<span id="globalVarsCount" class="vars-count">(0)</span></button>
+            <button class="dropdown-item" id="showLogBtn">查看执行日志</button>
+            <button class="dropdown-item" id="connectBtn">连接模式</button>
+            <button class="dropdown-item" id="arrangeBtn">自动排列</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <!-- 缩放控制器 -->
+        <div class="zoom-controls">
+          <button id="zoomOutBtn" class="zoom-btn" title="缩小 (Ctrl + 滚轮)">−</button>
+          <span id="zoomDisplay" class="zoom-display">100%</span>
+          <button id="zoomInBtn" class="zoom-btn" title="放大 (Ctrl + 滚轮)">+</button>
+          <button id="zoomResetBtn" class="zoom-reset-btn" title="重置缩放">⌂</button>
+        </div>
+
+        <button id="runBtn" class="btn btn-success">执行工作流</button>
+        <button id="clearBtn" class="btn btn-danger">清空画布</button>
+      </div>
+    </div>
+
+    <div class="canvas-area" id="canvas">
+      <!-- 流程图画布 -->
+      <div id="zoomHint" class="zoom-hint">按住 Ctrl + 滚轮 进行缩放</div>
+      </div>
+    </div>
+  
+  <div class="right-panel collapsed" id="rightPanel">
+    <!-- 折叠/展开按钮 -->
+    <button class="panel-toggle-btn" id="panelToggleBtn" title="展开JSON配置">
+      <span id="toggleIcon"></span>
+    </button>
+
+    <!-- 面板内容 -->
+    <div class="panel-content">
+      <div class="panel-header">
+        <h3>JSON配置</h3>
+      </div>
+      <div class="json-content" id="jsonContent">
+{
+  "workflow": {
+    "name": "",
+    "steps": [],
+    "globalVars": {}
+  }
+}
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹出式日志窗口 -->
+  <div class="log-modal" id="logModal">
+    <div class="log-modal-header" id="logModalHeader">
+      <div class="log-modal-title">
+        <span>📋</span>
+        <span>执行日志</span>
+        <span id="logStatus" style="color: #666; font-size: 12px; font-weight: normal;"></span>
+      </div>
+      <div class="log-modal-controls">
+        <button class="log-modal-btn minimize" id="logMinimizeBtn" title="最小化">−</button>
+        <button class="log-modal-btn close" id="logCloseBtn" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="log-modal-content">
+      <div class="logs-content" id="logsContent">
+        <div class="log-placeholder">暂无执行日志</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+</body>
+</html>
